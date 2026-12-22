@@ -27,7 +27,18 @@ jobs:
           cache-provider: basic
           validate-wrappers: true
       - name: MAZA exact test and common module
-        run: ./gradlew :common:test
+        run: |
+          set -o pipefail
+          for delay in 0 60 120; do
+            sleep "$delay"
+            if ./gradlew :common:test 2>&1 | tee "$RUNNER_TEMP/maza-gradle.log"; then
+              exit 0
+            fi
+            if ! grep -q '429.*Too Many Requests' "$RUNNER_TEMP/maza-gradle.log"; then
+              exit 1
+            fi
+          done
+          exit 1
       - name: Build Bisq, apps, desktop, and network
         id: build_composite
         run: ./gradlew --continue :build-logic:build build :apps:build :apps:desktop:build :network:build
